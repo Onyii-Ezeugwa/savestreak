@@ -1,5 +1,6 @@
 "use client";
 
+import { APP_NAV } from "@/components/app-nav";
 import { Button } from "@/components/Button";
 import { GoalForm } from "@/components/GoalForm";
 import { HabitsPanel } from "@/components/HabitsPanel";
@@ -10,36 +11,11 @@ import {
   type ApiErrorPayload,
 } from "@/lib/api";
 import { formatDisplayDate } from "@/lib/dates";
-import {
-  ArrowLeftRight,
-  BookOpen,
-  Flag,
-  Landmark,
-  Loader2,
-  Lock,
-  Plus,
-  Receipt,
-  ScrollText,
-  Trophy,
-  Wallet,
-  X,
-  type LucideIcon,
-} from "lucide-react";
+import { Loader2, Lock, Plus, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
-
-const DASHBOARD_LINKS: Array<{ href: string; label: string; icon: LucideIcon }> = [
-  { href: "/connect-bank", label: "Connect bank", icon: Landmark },
-  { href: "/overview", label: "Overview", icon: Wallet },
-  { href: "/transactions", label: "Transactions", icon: ArrowLeftRight },
-  { href: "/expenses", label: "Receipts", icon: Receipt },
-  { href: "/summaries", label: "Weekly summary", icon: ScrollText },
-  { href: "/challenges", label: "Challenges", icon: Flag },
-  { href: "/achievements", label: "Achievements", icon: Trophy },
-  { href: "/lessons", label: "Lesson", icon: BookOpen },
-];
 
 const MONEY = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -282,31 +258,37 @@ export default function DashboardPage() {
           Log out
         </Button>
       </div>
-      <nav
-        aria-label="Dashboard"
-        className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-4"
-      >
-        {DASHBOARD_LINKS.map((item) =>
-          user.status === "active" ? (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex items-center gap-2.5 rounded-2xl border border-line bg-card px-3.5 py-3 text-sm font-semibold leading-tight text-ink transition duration-200 hover:-translate-y-0.5 hover:border-teal/40 hover:bg-teal/5 hover:text-teal"
-            >
-              <item.icon size={16} className="shrink-0 text-teal" aria-hidden="true" />
-              {item.label}
-            </Link>
-          ) : (
-            <div
-              key={item.href}
-              className="flex items-center gap-2.5 rounded-2xl border border-line bg-cream px-3.5 py-3 text-sm font-semibold leading-tight text-muted"
-              aria-disabled="true"
-            >
-              <Lock size={16} className="shrink-0" aria-hidden="true" />
-              {item.label} locked
+      <nav aria-label="Dashboard" className="mt-6 grid gap-3 sm:grid-cols-2">
+        {APP_NAV.map((group) => (
+          <div key={group.label} className="rounded-3xl border border-line bg-card p-3">
+            <p className="px-1.5 text-xs font-bold uppercase tracking-[0.16em] text-teal">
+              {group.label}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              {group.links.map((item) =>
+                user.status === "active" ? (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className="flex items-center gap-2.5 rounded-2xl border border-line bg-cream px-3.5 py-3 text-sm font-semibold leading-tight text-ink transition duration-200 hover:-translate-y-0.5 hover:border-teal/40 hover:bg-teal/5 hover:text-teal"
+                  >
+                    <item.icon size={16} className="shrink-0 text-teal" aria-hidden="true" />
+                    {item.label}
+                  </Link>
+                ) : (
+                  <div
+                    key={item.href}
+                    className="flex items-center gap-2.5 rounded-2xl border border-line bg-cream px-3.5 py-3 text-sm font-semibold leading-tight text-muted"
+                    aria-disabled="true"
+                  >
+                    <Lock size={16} className="shrink-0" aria-hidden="true" />
+                    {item.label} locked
+                  </div>
+                ),
+              )}
             </div>
-          ),
-        )}
+          </div>
+        ))}
       </nav>
 
       {user.status === "pending_consent" ? (
