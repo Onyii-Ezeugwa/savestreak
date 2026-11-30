@@ -62,6 +62,9 @@ export default function LessonPage() {
       setLesson(payload.lesson);
       setSaved(Boolean(payload.saved));
       setEarned((payload.justEarned ?? []).map((badge) => badge.name));
+      if (window.location.hash === "#quiz") {
+        document.getElementById("quiz")?.scrollIntoView({ block: "start" });
+      }
     }
     void load();
     return () => {

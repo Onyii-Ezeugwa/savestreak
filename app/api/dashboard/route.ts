@@ -2,6 +2,7 @@ import { evaluateBadges } from "@/lib/backend/badge-service";
 import { jsonError, jsonOk } from "@/lib/backend/http";
 import { requireActiveAccount } from "@/lib/backend/goals-service";
 import { getServices, requireUserRecord } from "@/lib/backend/runtime";
+import { deliverReminders } from "@/lib/backend/reminder-service";
 import { readStreak } from "@/lib/backend/streak-service";
 
 export async function GET() {
@@ -16,6 +17,9 @@ export async function GET() {
       streakPromise,
       streakPromise.then(() => evaluateBadges(store, user.id)),
     ]);
+    void deliverReminders(store, user).catch((error) => {
+      console.error("[reminders] Could not deliver reminders.", error);
+    });
     return jsonOk({
       goals: goalList,
       connections: bankList.connections,

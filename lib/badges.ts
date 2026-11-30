@@ -8,6 +8,29 @@ export interface StreakBadgeDefinition extends BadgeDefinition {
   weeks: number;
 }
 
+export const TOPIC_TRACKS = [
+  { topic: "beginner", id: "topic-beginner", name: "Beginner track" },
+  { topic: "food", id: "topic-food", name: "Food track" },
+  { topic: "transport", id: "topic-transport", name: "Getting around" },
+  { topic: "school", id: "topic-school", name: "School costs" },
+  { topic: "entertainment", id: "topic-entertainment", name: "Fun on purpose" },
+  { topic: "shopping", id: "topic-shopping", name: "Pause before buying" },
+  { topic: "goals", id: "topic-goals", name: "Pay the goal first" },
+] as const;
+
+const LEARNING_BADGES: BadgeDefinition[] = [
+  {
+    id: "quiz-pass",
+    name: "Quiz passed",
+    description: "Passed a lesson quiz.",
+  },
+  ...TOPIC_TRACKS.map((track) => ({
+    id: track.id,
+    name: track.name,
+    description: `Finished every ${track.topic} lesson.`,
+  })),
+];
+
 const MILESTONE_BADGES: BadgeDefinition[] = [
   {
     id: "first-goal",
@@ -76,7 +99,16 @@ export const STREAK_BADGES: StreakBadgeDefinition[] = [
   },
 ];
 
-export const BADGES: BadgeDefinition[] = [...MILESTONE_BADGES, ...STREAK_BADGES];
+export const BADGES: BadgeDefinition[] = [
+  ...MILESTONE_BADGES,
+  ...LEARNING_BADGES,
+  ...STREAK_BADGES,
+];
+
+export const LEARNING_BADGE_IDS = new Set<string>([
+  "first-lesson",
+  ...LEARNING_BADGES.map((badge) => badge.id),
+]);
 
 export function badgeById(id: string) {
   return BADGES.find((badge) => badge.id === id) ?? null;
@@ -98,6 +130,12 @@ export function howToEarn(id: string) {
   }
   if (id === "first-lesson") {
     return "Read a financial lesson.";
+  }
+  if (id === "quiz-pass") {
+    return "Pass a lesson quiz.";
+  }
+  if (id.startsWith("topic-")) {
+    return "Finish every lesson in that topic.";
   }
   const medal = streakBadgeById(id);
   if (medal) {

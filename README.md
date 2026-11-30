@@ -62,11 +62,14 @@ Put secrets in `.env.local`. Restart the dev server after you change it.
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Public Supabase key for the browser |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server-side Supabase access |
+| `SUPABASE_SECRET_KEY` | Server-side Supabase access |
 | `RESEND_API_KEY` | Transactional email |
+| `RESEND_FROM_EMAIL` | From address for those emails |
 | `OPENROUTER_API_KEY` | AI Goal Planner |
+| `OPENROUTER_MODELS` | Optional model list for OpenRouter |
 | `OCR_SPACE_API_KEY` | Optional. Server fallback for receipt OCR if browser scan fails. Free tier at [ocr.space](https://ocr.space/OCRAPI) |
-| `DATA_GOV_API_KEY` | Optional. Better US college search. Falls back to a demo key. |
+| `DATABASE_URL` | Optional direct Postgres connection |
+| `NEXT_PUBLIC_LOGO_DEV_PUBLISHABLE_KEY` | Optional bank logos |
 
 Preview the guardian consent email locally with:
 

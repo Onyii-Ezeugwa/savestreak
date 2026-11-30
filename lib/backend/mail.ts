@@ -1,6 +1,7 @@
 import { Resend } from "resend";
 import { ConsentRequestEmail } from "@/emails/consent-request";
 import { PasswordResetEmail } from "@/emails/password-reset";
+import { ReminderEmail } from "@/emails/reminder";
 import { appUrl } from "./types";
 
 const DEFAULT_FROM = '"$aveStreak" <hello@mail.savestreak.org>';
@@ -58,6 +59,46 @@ export async function sendConsentEmail(input: {
   } catch (error) {
     console.error(
       "[consent] Failed to send email:",
+      error instanceof Error ? error.message : "Unknown error",
+    );
+    return false;
+  }
+}
+
+export async function sendReminderEmail(input: {
+  reminderId: string;
+  email: string;
+  title: string;
+  body: string;
+}) {
+  const apiKey = process.env.RESEND_API_KEY;
+  if (!apiKey) {
+    console.warn("[reminder] RESEND_API_KEY is missing. Skipped email send.");
+    return false;
+  }
+  if (/\$\s?\d/.test(`${input.title} ${input.body}`)) {
+    console.error("[reminder] Refused an email that included an amount.");
+    return false;
+  }
+  const resend = new Resend(apiKey);
+  try {
+    const { error } = await resend.emails.send(
+      {
+        from: consentFromAddress(),
+        to: [input.email],
+        subject: input.title,
+        react: ReminderEmail({ title: input.title, body: input.body }),
+      },
+      { idempotencyKey: `reminder/v1/${input.reminderId}` },
+    );
+    if (error) {
+      console.error("[reminder] Failed to send email:", error.message);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error(
+      "[reminder] Failed to send email:",
       error instanceof Error ? error.message : "Unknown error",
     );
     return false;

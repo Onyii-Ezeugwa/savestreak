@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { requireActiveAccount } from "./goals-service";
+import { awardLearningBadges } from "./learning-progress";
 import {
   LESSON_QUIZZES,
   QUIZ_VERSION,
@@ -139,5 +140,8 @@ export async function submitLessonQuiz(
     answers: chosen,
     createdAt: new Date().toISOString(),
   });
+  if (result.passed) {
+    await awardLearningBadges(store, user.id);
+  }
   return present(store, user.id, lessonId, quiz);
 }

@@ -1,5 +1,18 @@
+import { supabaseSecretKey, supabaseUrl } from "@/lib/supabase/env";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "./database.types";
+import type {
+  CommunityProfileRecord,
+  EncouragementRecord,
+  LeaderboardEntry,
+  LeaderboardSnapshotRecord,
+  PartnershipRecord,
+  PartnershipStatus,
+  ReminderChannel,
+  ReminderLogRecord,
+  ReminderPreferenceRecord,
+  ReminderType,
+} from "./community-types";
+import type { Database, Json } from "./database.types";
 import type { DataStore } from "./store";
 import type {
   BankAccountRecord,
@@ -163,10 +176,10 @@ export class SupabaseStore implements DataStore {
   constructor(private readonly client: SupabaseClient<Database>) {}
 
   static connect() {
-    const url = process.env.SUPABASE_URL;
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const url = supabaseUrl();
+    const key = supabaseSecretKey();
     if (!url || !key) {
-      throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.");
+      throw new Error("SUPABASE_URL and SUPABASE_SECRET_KEY are required.");
     }
     return new SupabaseStore(
       createClient<Database>(url, key, {
@@ -1061,6 +1074,217 @@ export class SupabaseStore implements DataStore {
     fail(error, "Could not save that quiz attempt.");
     return row;
   }
+
+  async listUserQuizAttempts(userId: string) {
+    const { data, error } = await this.client
+      .from("lesson_quiz_attempts")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    fail(error, "Could not load quiz attempts.");
+    return (data ?? []).map(mapLessonQuizAttempt);
+  }
+
+  async listUsers() {
+    const { data, error } = await this.client.from("app_users").select("*");
+    fail(error, "Could not load students.");
+    return (data ?? []).map((row) => mapUser(row as unknown as Record<string, unknown>));
+  }
+
+  async getCommunityProfile(userId: string) {
+    const { data, error } = await this.client
+      .from("community_profiles")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle();
+    fail(error, "Could not load the community profile.");
+    return data ? mapCommunityProfile(data) : null;
+  }
+
+  async findCommunityProfileByUsername(username: string) {
+    const { data, error } = await this.client
+      .from("community_profiles")
+      .select("*")
+      .eq("username", username.trim().toLowerCase())
+      .maybeSingle();
+    fail(error, "Could not look up that username.");
+    return data ? mapCommunityProfile(data) : null;
+  }
+
+  async saveCommunityProfile(profile: CommunityProfileRecord) {
+    const { error } = await this.client.from("community_profiles").upsert({
+      user_id: profile.userId,
+      username: profile.username,
+      country: profile.country,
+      show_on_friend_leaderboard: profile.showOnFriendLeaderboard,
+      regional_opt_in: profile.regionalOptIn,
+    });
+    fail(error, "Could not save the community profile.");
+    return profile;
+  }
+
+  async listCommunityProfiles() {
+    const { data, error } = await this.client.from("community_profiles").select("*");
+    fail(error, "Could not load community profiles.");
+    return (data ?? []).map(mapCommunityProfile);
+  }
+
+  async listPartnerships(userId: string) {
+    const { data, error } = await this.client
+      .from("partnerships")
+      .select("*")
+      .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
+      .order("created_at", { ascending: false });
+    fail(error, "Could not load partnerships.");
+    return (data ?? []).map(mapPartnership);
+  }
+
+  async getPartnership(id: string) {
+    const { data, error } = await this.client
+      .from("partnerships")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    fail(error, "Could not load that partnership.");
+    return data ? mapPartnership(data) : null;
+  }
+
+  async savePartnership(row: PartnershipRecord) {
+    const { error } = await this.client.from("partnerships").upsert({
+      id: row.id,
+      requester_id: row.requesterId,
+      addressee_id: row.addresseeId,
+      status: row.status,
+      created_at: row.createdAt,
+      responded_at: row.respondedAt,
+      ended_at: row.endedAt,
+    });
+    fail(error, "Could not save the partnership.");
+    return row;
+  }
+
+  async listEncouragements(partnershipId: string) {
+    const { data, error } = await this.client
+      .from("encouragements")
+      .select("*")
+      .eq("partnership_id", partnershipId)
+      .order("created_at", { ascending: true });
+    fail(error, "Could not load encouragements.");
+    return (data ?? []).map(mapEncouragement);
+  }
+
+  async createEncouragement(row: EncouragementRecord) {
+    const { error } = await this.client.from("encouragements").insert({
+      id: row.id,
+      partnership_id: row.partnershipId,
+      from_user_id: row.fromUserId,
+      to_user_id: row.toUserId,
+      preset: row.preset,
+      created_at: row.createdAt,
+    });
+    fail(error, "Could not send that encouragement.");
+    return row;
+  }
+
+  async getLeaderboardSnapshot(
+    scope: LeaderboardSnapshotRecord["scope"],
+    scopeKey: string,
+    weekStart: string,
+  ) {
+    const { data, error } = await this.client
+      .from("leaderboard_snapshots")
+      .select("*")
+      .eq("scope", scope)
+      .eq("scope_key", scopeKey)
+      .eq("week_start", weekStart)
+      .maybeSingle();
+    fail(error, "Could not load the leaderboard.");
+    return data ? mapLeaderboardSnapshot(data) : null;
+  }
+
+  async saveLeaderboardSnapshot(row: LeaderboardSnapshotRecord) {
+    const { error } = await this.client.from("leaderboard_snapshots").upsert({
+      scope: row.scope,
+      scope_key: row.scopeKey,
+      week_start: row.weekStart,
+      computed_at: row.computedAt,
+      entries: row.entries as unknown as Json,
+    }, { onConflict: "scope,scope_key,week_start" });
+    fail(error, "Could not save the leaderboard.");
+  }
+
+  async getReminderPreference(userId: string) {
+    const { data, error } = await this.client
+      .from("reminder_preferences")
+      .select("*")
+      .eq("user_id", userId)
+      .maybeSingle();
+    fail(error, "Could not load reminder settings.");
+    return data ? mapReminderPreference(data) : null;
+  }
+
+  async saveReminderPreference(row: ReminderPreferenceRecord) {
+    const { error } = await this.client.from("reminder_preferences").upsert({
+      user_id: row.userId,
+      streak_in_app: row.streakInApp,
+      streak_email: row.streakEmail,
+      goal_in_app: row.goalInApp,
+      goal_email: row.goalEmail,
+      challenge_in_app: row.challengeInApp,
+      challenge_email: row.challengeEmail,
+    });
+    fail(error, "Could not save reminder settings.");
+    return row;
+  }
+
+  async listReminders(userId: string) {
+    const { data, error } = await this.client
+      .from("reminders")
+      .select("*")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false });
+    fail(error, "Could not load reminders.");
+    return (data ?? []).map(mapReminder);
+  }
+
+  async findReminder(userId: string, type: ReminderLogRecord["type"], day: string) {
+    const { data, error } = await this.client
+      .from("reminders")
+      .select("*")
+      .eq("user_id", userId)
+      .eq("type", type)
+      .eq("day", day)
+      .maybeSingle();
+    fail(error, "Could not load that reminder.");
+    return data ? mapReminder(data) : null;
+  }
+
+  async createReminder(row: ReminderLogRecord) {
+    const { error } = await this.client.from("reminders").insert({
+      id: row.id,
+      user_id: row.userId,
+      type: row.type,
+      day: row.day,
+      channels: row.channels,
+      title: row.title,
+      body: row.body,
+      created_at: row.createdAt,
+      read_at: row.readAt,
+    });
+    fail(error, "Could not save that reminder.");
+    return row;
+  }
+
+  async markReminderRead(id: string, userId: string, readAt: string) {
+    const { data, error } = await this.client
+      .from("reminders")
+      .update({ read_at: readAt })
+      .eq("id", id)
+      .eq("user_id", userId)
+      .select("id");
+    fail(error, "Could not update that reminder.");
+    return (data ?? []).length > 0;
+  }
 }
 
 function mapGoalSuggestion(row: {
@@ -1150,5 +1374,89 @@ function mapPasswordReset(row: {
     expiresAt: row.expires_at,
     usedAt: row.used_at,
     createdAt: row.created_at,
+  };
+}
+
+function mapCommunityProfile(
+  row: Database["public"]["Tables"]["community_profiles"]["Row"],
+): CommunityProfileRecord {
+  return {
+    userId: row.user_id,
+    username: row.username,
+    country: row.country,
+    showOnFriendLeaderboard: row.show_on_friend_leaderboard,
+    regionalOptIn: row.regional_opt_in,
+  };
+}
+
+function mapPartnership(
+  row: Database["public"]["Tables"]["partnerships"]["Row"],
+): PartnershipRecord {
+  return {
+    id: row.id,
+    requesterId: row.requester_id,
+    addresseeId: row.addressee_id,
+    status: row.status as PartnershipStatus,
+    createdAt: row.created_at,
+    respondedAt: row.responded_at,
+    endedAt: row.ended_at,
+  };
+}
+
+function mapEncouragement(
+  row: Database["public"]["Tables"]["encouragements"]["Row"],
+): EncouragementRecord {
+  return {
+    id: row.id,
+    partnershipId: row.partnership_id,
+    fromUserId: row.from_user_id,
+    toUserId: row.to_user_id,
+    preset: row.preset,
+    createdAt: row.created_at,
+  };
+}
+
+function mapLeaderboardSnapshot(
+  row: Database["public"]["Tables"]["leaderboard_snapshots"]["Row"],
+): LeaderboardSnapshotRecord {
+  const entries = Array.isArray(row.entries)
+    ? (row.entries as unknown as LeaderboardEntry[])
+    : [];
+  return {
+    scope: row.scope as LeaderboardSnapshotRecord["scope"],
+    scopeKey: row.scope_key,
+    weekStart: String(row.week_start).slice(0, 10),
+    computedAt: row.computed_at,
+    entries,
+  };
+}
+
+function mapReminderPreference(
+  row: Database["public"]["Tables"]["reminder_preferences"]["Row"],
+): ReminderPreferenceRecord {
+  return {
+    userId: row.user_id,
+    streakInApp: row.streak_in_app,
+    streakEmail: row.streak_email,
+    goalInApp: row.goal_in_app,
+    goalEmail: row.goal_email,
+    challengeInApp: row.challenge_in_app,
+    challengeEmail: row.challenge_email,
+  };
+}
+
+function mapReminder(row: Database["public"]["Tables"]["reminders"]["Row"]): ReminderLogRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    type: row.type as ReminderType,
+    day: String(row.day).slice(0, 10),
+    channels: row.channels.filter(
+      (channel): channel is ReminderChannel => channel === "in_app" || channel === "email",
+    ),
+    title: row.title,
+    body: row.body,
+    createdAt: row.created_at,
+    readAt: row.read_at,
   };
 }

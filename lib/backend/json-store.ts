@@ -1,5 +1,13 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import type {
+  CommunityProfileRecord,
+  EncouragementRecord,
+  LeaderboardSnapshotRecord,
+  PartnershipRecord,
+  ReminderLogRecord,
+  ReminderPreferenceRecord,
+} from "./community-types";
 import type { DataStore } from "./store";
 import type {
   BankAccountRecord,
@@ -54,6 +62,12 @@ interface Snapshot {
   challengeParticipations: ChallengeParticipationRecord[];
   lessonQuizzes: LessonQuizRecord[];
   lessonQuizAttempts: LessonQuizAttemptRecord[];
+  communityProfiles: CommunityProfileRecord[];
+  partnerships: PartnershipRecord[];
+  encouragements: EncouragementRecord[];
+  leaderboardSnapshots: LeaderboardSnapshotRecord[];
+  reminderPreferences: ReminderPreferenceRecord[];
+  reminders: ReminderLogRecord[];
 }
 
 export class JsonStore implements DataStore {
@@ -80,6 +94,12 @@ export class JsonStore implements DataStore {
     challengeParticipations: [],
     lessonQuizzes: [],
     lessonQuizAttempts: [],
+    communityProfiles: [],
+    partnerships: [],
+    encouragements: [],
+    leaderboardSnapshots: [],
+    reminderPreferences: [],
+    reminders: [],
   };
   private writeQueue: Promise<void> = Promise.resolve();
 
@@ -134,6 +154,12 @@ export class JsonStore implements DataStore {
         challengeParticipations: parsed.challengeParticipations ?? [],
         lessonQuizzes: parsed.lessonQuizzes ?? [],
         lessonQuizAttempts: parsed.lessonQuizAttempts ?? [],
+        communityProfiles: parsed.communityProfiles ?? [],
+        partnerships: parsed.partnerships ?? [],
+        encouragements: parsed.encouragements ?? [],
+        leaderboardSnapshots: parsed.leaderboardSnapshots ?? [],
+        reminderPreferences: parsed.reminderPreferences ?? [],
+        reminders: parsed.reminders ?? [],
       };
     } catch {
       await this.persist();
@@ -601,5 +627,142 @@ export class JsonStore implements DataStore {
     this.snapshot.lessonQuizAttempts.push(row);
     await this.persist();
     return row;
+  }
+
+  async listUserQuizAttempts(userId: string) {
+    return this.snapshot.lessonQuizAttempts
+      .filter((item) => item.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listUsers() {
+    return [...this.snapshot.users];
+  }
+
+  async getCommunityProfile(userId: string) {
+    return this.snapshot.communityProfiles.find((item) => item.userId === userId) ?? null;
+  }
+
+  async findCommunityProfileByUsername(username: string) {
+    const handle = username.trim().toLowerCase();
+    return (
+      this.snapshot.communityProfiles.find((item) => item.username.toLowerCase() === handle) ??
+      null
+    );
+  }
+
+  async saveCommunityProfile(profile: CommunityProfileRecord) {
+    this.snapshot.communityProfiles = [
+      ...this.snapshot.communityProfiles.filter((item) => item.userId !== profile.userId),
+      profile,
+    ];
+    await this.persist();
+    return profile;
+  }
+
+  async listCommunityProfiles() {
+    return [...this.snapshot.communityProfiles];
+  }
+
+  async listPartnerships(userId: string) {
+    return this.snapshot.partnerships
+      .filter((item) => item.requesterId === userId || item.addresseeId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async getPartnership(id: string) {
+    return this.snapshot.partnerships.find((item) => item.id === id) ?? null;
+  }
+
+  async savePartnership(row: PartnershipRecord) {
+    this.snapshot.partnerships = [
+      ...this.snapshot.partnerships.filter((item) => item.id !== row.id),
+      row,
+    ];
+    await this.persist();
+    return row;
+  }
+
+  async listEncouragements(partnershipId: string) {
+    return this.snapshot.encouragements
+      .filter((item) => item.partnershipId === partnershipId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async createEncouragement(row: EncouragementRecord) {
+    this.snapshot.encouragements.push(row);
+    await this.persist();
+    return row;
+  }
+
+  async getLeaderboardSnapshot(
+    scope: LeaderboardSnapshotRecord["scope"],
+    scopeKey: string,
+    weekStart: string,
+  ) {
+    return (
+      this.snapshot.leaderboardSnapshots.find(
+        (item) =>
+          item.scope === scope && item.scopeKey === scopeKey && item.weekStart === weekStart,
+      ) ?? null
+    );
+  }
+
+  async saveLeaderboardSnapshot(row: LeaderboardSnapshotRecord) {
+    this.snapshot.leaderboardSnapshots = [
+      ...this.snapshot.leaderboardSnapshots.filter(
+        (item) =>
+          !(
+            item.scope === row.scope &&
+            item.scopeKey === row.scopeKey &&
+            item.weekStart === row.weekStart
+          ),
+      ),
+      row,
+    ];
+    await this.persist();
+  }
+
+  async getReminderPreference(userId: string) {
+    return this.snapshot.reminderPreferences.find((item) => item.userId === userId) ?? null;
+  }
+
+  async saveReminderPreference(row: ReminderPreferenceRecord) {
+    this.snapshot.reminderPreferences = [
+      ...this.snapshot.reminderPreferences.filter((item) => item.userId !== row.userId),
+      row,
+    ];
+    await this.persist();
+    return row;
+  }
+
+  async listReminders(userId: string) {
+    return this.snapshot.reminders
+      .filter((item) => item.userId === userId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async findReminder(userId: string, type: ReminderLogRecord["type"], day: string) {
+    return (
+      this.snapshot.reminders.find(
+        (item) => item.userId === userId && item.type === type && item.day === day,
+      ) ?? null
+    );
+  }
+
+  async createReminder(row: ReminderLogRecord) {
+    this.snapshot.reminders.push(row);
+    await this.persist();
+    return row;
+  }
+
+  async markReminderRead(id: string, userId: string, readAt: string) {
+    const row = this.snapshot.reminders.find((item) => item.id === id && item.userId === userId);
+    if (!row) {
+      return false;
+    }
+    row.readAt = readAt;
+    await this.persist();
+    return true;
   }
 }

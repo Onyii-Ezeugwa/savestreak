@@ -1,10 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 import { ApiError } from "@/lib/backend/types";
-import { supabaseUrl } from "./env";
+import { supabaseSecretKey, supabaseUrl } from "./env";
 
 function serviceRoleKey() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  const key = supabaseSecretKey();
   if (!key) {
     throw new ApiError(500, "Password reset is not available right now.");
   }

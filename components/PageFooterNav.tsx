@@ -4,12 +4,15 @@ import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowRight,
+  Bell,
   BookOpen,
   Flag,
+  GraduationCap,
   Landmark,
   Receipt,
   ScrollText,
   Trophy,
+  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -25,6 +28,11 @@ const PAGES: Array<{ href: string; label: string; icon: LucideIcon }> = [
   { href: "/challenges", label: "Challenges", icon: Flag },
   { href: "/achievements", label: "Achievements", icon: Trophy },
   { href: "/lessons", label: "Lesson", icon: BookOpen },
+  { href: "/learning", label: "Learning progress", icon: GraduationCap },
+  { href: "/partners", label: "Partners", icon: Users },
+  { href: "/leaderboard", label: "Friends", icon: Trophy },
+  { href: "/community", label: "Community", icon: Flag },
+  { href: "/reminders", label: "Reminders", icon: Bell },
 ];
 
 const linkClass =

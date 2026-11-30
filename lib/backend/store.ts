@@ -1,4 +1,12 @@
 import type {
+  CommunityProfileRecord,
+  EncouragementRecord,
+  LeaderboardSnapshotRecord,
+  PartnershipRecord,
+  ReminderLogRecord,
+  ReminderPreferenceRecord,
+} from "./community-types";
+import type {
   ConsentRecord,
   ConsentResendRecord,
   GoalChangeRecord,
@@ -142,4 +150,37 @@ export interface DataStore {
   createLessonQuizAttempt(
     row: LessonQuizAttemptRecord,
   ): Promise<LessonQuizAttemptRecord>;
+  listUserQuizAttempts(userId: string): Promise<LessonQuizAttemptRecord[]>;
+  listUsers(): Promise<UserRecord[]>;
+  getCommunityProfile(userId: string): Promise<CommunityProfileRecord | null>;
+  findCommunityProfileByUsername(
+    username: string,
+  ): Promise<CommunityProfileRecord | null>;
+  saveCommunityProfile(
+    profile: CommunityProfileRecord,
+  ): Promise<CommunityProfileRecord>;
+  listCommunityProfiles(): Promise<CommunityProfileRecord[]>;
+  listPartnerships(userId: string): Promise<PartnershipRecord[]>;
+  getPartnership(id: string): Promise<PartnershipRecord | null>;
+  savePartnership(row: PartnershipRecord): Promise<PartnershipRecord>;
+  listEncouragements(partnershipId: string): Promise<EncouragementRecord[]>;
+  createEncouragement(row: EncouragementRecord): Promise<EncouragementRecord>;
+  getLeaderboardSnapshot(
+    scope: LeaderboardSnapshotRecord["scope"],
+    scopeKey: string,
+    weekStart: string,
+  ): Promise<LeaderboardSnapshotRecord | null>;
+  saveLeaderboardSnapshot(row: LeaderboardSnapshotRecord): Promise<void>;
+  getReminderPreference(userId: string): Promise<ReminderPreferenceRecord | null>;
+  saveReminderPreference(
+    row: ReminderPreferenceRecord,
+  ): Promise<ReminderPreferenceRecord>;
+  listReminders(userId: string): Promise<ReminderLogRecord[]>;
+  findReminder(
+    userId: string,
+    type: ReminderLogRecord["type"],
+    day: string,
+  ): Promise<ReminderLogRecord | null>;
+  createReminder(row: ReminderLogRecord): Promise<ReminderLogRecord>;
+  markReminderRead(id: string, userId: string, readAt: string): Promise<boolean>;
 }

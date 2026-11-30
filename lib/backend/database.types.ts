@@ -689,6 +689,177 @@ export type Database = {
         };
         Relationships: [];
       };
+      community_profiles: {
+        Row: {
+          user_id: string;
+          username: string;
+          country: string;
+          show_on_friend_leaderboard: boolean;
+          regional_opt_in: boolean;
+        };
+        Insert: {
+          user_id: string;
+          username: string;
+          country?: string;
+          show_on_friend_leaderboard?: boolean;
+          regional_opt_in?: boolean;
+        };
+        Update: {
+          user_id?: string;
+          username?: string;
+          country?: string;
+          show_on_friend_leaderboard?: boolean;
+          regional_opt_in?: boolean;
+        };
+        Relationships: [];
+      };
+      partnerships: {
+        Row: {
+          id: string;
+          requester_id: string;
+          addressee_id: string;
+          status: string;
+          created_at: string;
+          responded_at: string | null;
+          ended_at: string | null;
+        };
+        Insert: {
+          id: string;
+          requester_id: string;
+          addressee_id: string;
+          status: string;
+          created_at?: string;
+          responded_at?: string | null;
+          ended_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          requester_id?: string;
+          addressee_id?: string;
+          status?: string;
+          created_at?: string;
+          responded_at?: string | null;
+          ended_at?: string | null;
+        };
+        Relationships: [];
+      };
+      encouragements: {
+        Row: {
+          id: string;
+          partnership_id: string;
+          from_user_id: string;
+          to_user_id: string;
+          preset: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          partnership_id: string;
+          from_user_id: string;
+          to_user_id: string;
+          preset: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          partnership_id?: string;
+          from_user_id?: string;
+          to_user_id?: string;
+          preset?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      leaderboard_snapshots: {
+        Row: {
+          scope: string;
+          scope_key: string;
+          week_start: string;
+          computed_at: string;
+          entries: Json;
+        };
+        Insert: {
+          scope: string;
+          scope_key: string;
+          week_start: string;
+          computed_at?: string;
+          entries: Json;
+        };
+        Update: {
+          scope?: string;
+          scope_key?: string;
+          week_start?: string;
+          computed_at?: string;
+          entries?: Json;
+        };
+        Relationships: [];
+      };
+      reminder_preferences: {
+        Row: {
+          user_id: string;
+          streak_in_app: boolean;
+          streak_email: boolean;
+          goal_in_app: boolean;
+          goal_email: boolean;
+          challenge_in_app: boolean;
+          challenge_email: boolean;
+        };
+        Insert: {
+          user_id: string;
+          streak_in_app?: boolean;
+          streak_email?: boolean;
+          goal_in_app?: boolean;
+          goal_email?: boolean;
+          challenge_in_app?: boolean;
+          challenge_email?: boolean;
+        };
+        Update: {
+          user_id?: string;
+          streak_in_app?: boolean;
+          streak_email?: boolean;
+          goal_in_app?: boolean;
+          goal_email?: boolean;
+          challenge_in_app?: boolean;
+          challenge_email?: boolean;
+        };
+        Relationships: [];
+      };
+      reminders: {
+        Row: {
+          id: string;
+          user_id: string;
+          type: string;
+          day: string;
+          channels: string[];
+          title: string;
+          body: string;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: {
+          id: string;
+          user_id: string;
+          type: string;
+          day: string;
+          channels: string[];
+          title: string;
+          body: string;
+          created_at?: string;
+          read_at?: string | null;
+        };
+        Update: {
+          id?: string;
+          user_id?: string;
+          type?: string;
+          day?: string;
+          channels?: string[];
+          title?: string;
+          body?: string;
+          created_at?: string;
+          read_at?: string | null;
+        };
+        Relationships: [];
+      };
       password_resets: {
         Row: {
           id: string;

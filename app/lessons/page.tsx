@@ -108,6 +108,9 @@ export default function LessonsPage() {
             Financial learning
           </p>
           <h1 className="mt-2 font-display text-4xl text-ink">Your lesson</h1>
+          <Link href="/learning" className="mt-2 inline-block text-sm font-semibold text-teal">
+            View learning progress
+          </Link>
         </div>
       </div>
 

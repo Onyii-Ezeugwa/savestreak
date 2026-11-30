@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { refreshBoardsAfterStreak } from "./community-service";
 import { evaluateSavingsStreak } from "./habits";
 import type { DataStore } from "./store";
 
@@ -64,6 +65,11 @@ async function persistStreak(
     longestStreak: evaluation.longestStreak,
     updatedAt: new Date().toISOString(),
   });
+  try {
+    await refreshBoardsAfterStreak(store, userId);
+  } catch (error) {
+    console.error("[community] Could not refresh leaderboards.", error);
+  }
 }
 
 export async function recomputeStreak(store: DataStore, userId: string) {

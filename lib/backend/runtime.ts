@@ -8,10 +8,11 @@ import { JsonStore } from "./json-store";
 import { PostgresStore } from "./postgres-store";
 import type { DataStore } from "./store";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { supabaseSecretKey } from "@/lib/supabase/env";
 import { SupabaseStore } from "./supabase-store";
 import { ApiError } from "./types";
 
-const STORE_VERSION = 12;
+const STORE_VERSION = 13;
 
 const globalForBackend = globalThis as typeof globalThis & {
   savestreakStore?: DataStore;
@@ -20,7 +21,9 @@ const globalForBackend = globalThis as typeof globalThis & {
 };
 
 async function createStore(): Promise<DataStore> {
-  if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  const supabaseUrl =
+    process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
+  if (supabaseUrl && supabaseSecretKey()) {
     return SupabaseStore.connect();
   }
 
@@ -46,6 +49,8 @@ function storeIsCurrent(store: DataStore | undefined) {
       typeof store.listGoalSuggestions === "function" &&
       typeof store.listChallengeParticipations === "function" &&
       typeof store.listLessonQuizAttempts === "function" &&
+      typeof store.listUserQuizAttempts === "function" &&
+      typeof store.getCommunityProfile === "function" &&
       typeof store.countConsentResends === "function",
   );
 }

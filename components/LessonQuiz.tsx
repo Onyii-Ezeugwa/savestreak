@@ -97,7 +97,7 @@ export function LessonQuiz({ lessonId }: { lessonId: string }) {
   const showForm = Boolean(payload && taking && !payload.completed);
 
   return (
-    <section className="mt-4 game-panel rounded-3xl p-6 sm:p-8">
+    <section id="quiz" className="mt-4 game-panel rounded-3xl p-6 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-display text-2xl text-ink">Quiz</h2>

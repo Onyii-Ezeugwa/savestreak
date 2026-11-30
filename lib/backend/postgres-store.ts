@@ -1,4 +1,16 @@
 import pg from "pg";
+import type {
+  CommunityProfileRecord,
+  EncouragementRecord,
+  LeaderboardEntry,
+  LeaderboardSnapshotRecord,
+  PartnershipRecord,
+  PartnershipStatus,
+  ReminderChannel,
+  ReminderLogRecord,
+  ReminderPreferenceRecord,
+  ReminderType,
+} from "./community-types";
 import type { DataStore } from "./store";
 import type {
   BankAccountRecord,
@@ -999,6 +1011,218 @@ export class PostgresStore implements DataStore {
     );
     return row;
   }
+
+  async listUserQuizAttempts(userId: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM lesson_quiz_attempts WHERE user_id = $1 ORDER BY created_at DESC`,
+      [userId],
+    );
+    return result.rows.map(mapLessonQuizAttempt);
+  }
+
+  async listUsers() {
+    const result = await this.pool.query(`SELECT * FROM app_users ORDER BY created_at`);
+    return result.rows.map(mapUser);
+  }
+
+  async getCommunityProfile(userId: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM community_profiles WHERE user_id = $1`,
+      [userId],
+    );
+    return result.rows[0] ? mapCommunityProfile(result.rows[0]) : null;
+  }
+
+  async findCommunityProfileByUsername(username: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM community_profiles WHERE lower(username) = lower($1)`,
+      [username],
+    );
+    return result.rows[0] ? mapCommunityProfile(result.rows[0]) : null;
+  }
+
+  async saveCommunityProfile(profile: CommunityProfileRecord) {
+    await this.pool.query(
+      `INSERT INTO community_profiles
+        (user_id, username, country, show_on_friend_leaderboard, regional_opt_in)
+       VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (user_id) DO UPDATE SET
+         username = EXCLUDED.username,
+         country = EXCLUDED.country,
+         show_on_friend_leaderboard = EXCLUDED.show_on_friend_leaderboard,
+         regional_opt_in = EXCLUDED.regional_opt_in`,
+      [
+        profile.userId,
+        profile.username,
+        profile.country,
+        profile.showOnFriendLeaderboard,
+        profile.regionalOptIn,
+      ],
+    );
+    return profile;
+  }
+
+  async listCommunityProfiles() {
+    const result = await this.pool.query(`SELECT * FROM community_profiles`);
+    return result.rows.map(mapCommunityProfile);
+  }
+
+  async listPartnerships(userId: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM partnerships
+       WHERE requester_id = $1 OR addressee_id = $1
+       ORDER BY created_at DESC`,
+      [userId],
+    );
+    return result.rows.map(mapPartnership);
+  }
+
+  async getPartnership(id: string) {
+    const result = await this.pool.query(`SELECT * FROM partnerships WHERE id = $1`, [id]);
+    return result.rows[0] ? mapPartnership(result.rows[0]) : null;
+  }
+
+  async savePartnership(row: PartnershipRecord) {
+    await this.pool.query(
+      `INSERT INTO partnerships
+        (id, requester_id, addressee_id, status, created_at, responded_at, ended_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (id) DO UPDATE SET
+         status = EXCLUDED.status,
+         responded_at = EXCLUDED.responded_at,
+         ended_at = EXCLUDED.ended_at`,
+      [
+        row.id,
+        row.requesterId,
+        row.addresseeId,
+        row.status,
+        row.createdAt,
+        row.respondedAt,
+        row.endedAt,
+      ],
+    );
+    return row;
+  }
+
+  async listEncouragements(partnershipId: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM encouragements WHERE partnership_id = $1 ORDER BY created_at ASC`,
+      [partnershipId],
+    );
+    return result.rows.map(mapEncouragement);
+  }
+
+  async createEncouragement(row: EncouragementRecord) {
+    await this.pool.query(
+      `INSERT INTO encouragements
+        (id, partnership_id, from_user_id, to_user_id, preset, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [row.id, row.partnershipId, row.fromUserId, row.toUserId, row.preset, row.createdAt],
+    );
+    return row;
+  }
+
+  async getLeaderboardSnapshot(
+    scope: LeaderboardSnapshotRecord["scope"],
+    scopeKey: string,
+    weekStart: string,
+  ) {
+    const result = await this.pool.query(
+      `SELECT * FROM leaderboard_snapshots
+       WHERE scope = $1 AND scope_key = $2 AND week_start = $3`,
+      [scope, scopeKey, weekStart],
+    );
+    return result.rows[0] ? mapLeaderboardSnapshot(result.rows[0]) : null;
+  }
+
+  async saveLeaderboardSnapshot(row: LeaderboardSnapshotRecord) {
+    await this.pool.query(
+      `INSERT INTO leaderboard_snapshots
+        (scope, scope_key, week_start, computed_at, entries)
+       VALUES ($1, $2, $3, $4, $5::jsonb)
+       ON CONFLICT (scope, scope_key, week_start) DO UPDATE SET
+         computed_at = EXCLUDED.computed_at,
+         entries = EXCLUDED.entries`,
+      [row.scope, row.scopeKey, row.weekStart, row.computedAt, JSON.stringify(row.entries)],
+    );
+  }
+
+  async getReminderPreference(userId: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM reminder_preferences WHERE user_id = $1`,
+      [userId],
+    );
+    return result.rows[0] ? mapReminderPreference(result.rows[0]) : null;
+  }
+
+  async saveReminderPreference(row: ReminderPreferenceRecord) {
+    await this.pool.query(
+      `INSERT INTO reminder_preferences
+        (user_id, streak_in_app, streak_email, goal_in_app, goal_email, challenge_in_app, challenge_email)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       ON CONFLICT (user_id) DO UPDATE SET
+         streak_in_app = EXCLUDED.streak_in_app,
+         streak_email = EXCLUDED.streak_email,
+         goal_in_app = EXCLUDED.goal_in_app,
+         goal_email = EXCLUDED.goal_email,
+         challenge_in_app = EXCLUDED.challenge_in_app,
+         challenge_email = EXCLUDED.challenge_email`,
+      [
+        row.userId,
+        row.streakInApp,
+        row.streakEmail,
+        row.goalInApp,
+        row.goalEmail,
+        row.challengeInApp,
+        row.challengeEmail,
+      ],
+    );
+    return row;
+  }
+
+  async listReminders(userId: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM reminders WHERE user_id = $1 ORDER BY created_at DESC`,
+      [userId],
+    );
+    return result.rows.map(mapReminder);
+  }
+
+  async findReminder(userId: string, type: ReminderLogRecord["type"], day: string) {
+    const result = await this.pool.query(
+      `SELECT * FROM reminders WHERE user_id = $1 AND type = $2 AND day = $3`,
+      [userId, type, day],
+    );
+    return result.rows[0] ? mapReminder(result.rows[0]) : null;
+  }
+
+  async createReminder(row: ReminderLogRecord) {
+    await this.pool.query(
+      `INSERT INTO reminders
+        (id, user_id, type, day, channels, title, body, created_at, read_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        row.id,
+        row.userId,
+        row.type,
+        row.day,
+        row.channels,
+        row.title,
+        row.body,
+        row.createdAt,
+        row.readAt,
+      ],
+    );
+    return row;
+  }
+
+  async markReminderRead(id: string, userId: string, readAt: string) {
+    const result = await this.pool.query(
+      `UPDATE reminders SET read_at = $3 WHERE id = $1 AND user_id = $2`,
+      [id, userId, readAt],
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
 }
 
 function mapPasswordReset(row: Record<string, unknown>): PasswordResetRecord {
@@ -1178,6 +1402,82 @@ function mapBankAccount(row: Record<string, unknown>): BankAccountRecord {
     currency: String(row.currency ?? "USD"),
     lastUpdatedAt:
       asIso(row.last_updated_at as Date | string) ?? new Date().toISOString(),
+  };
+}
+
+function mapCommunityProfile(row: Record<string, unknown>): CommunityProfileRecord {
+  return {
+    userId: String(row.user_id),
+    username: String(row.username),
+    country: String(row.country ?? "United States"),
+    showOnFriendLeaderboard: Boolean(row.show_on_friend_leaderboard),
+    regionalOptIn: Boolean(row.regional_opt_in),
+  };
+}
+
+function mapPartnership(row: Record<string, unknown>): PartnershipRecord {
+  return {
+    id: String(row.id),
+    requesterId: String(row.requester_id),
+    addresseeId: String(row.addressee_id),
+    status: row.status as PartnershipStatus,
+    createdAt: asIso(row.created_at as Date | string) ?? new Date().toISOString(),
+    respondedAt: asIso((row.responded_at as Date | string | null) ?? null),
+    endedAt: asIso((row.ended_at as Date | string | null) ?? null),
+  };
+}
+
+function mapEncouragement(row: Record<string, unknown>): EncouragementRecord {
+  return {
+    id: String(row.id),
+    partnershipId: String(row.partnership_id),
+    fromUserId: String(row.from_user_id),
+    toUserId: String(row.to_user_id),
+    preset: String(row.preset),
+    createdAt: asIso(row.created_at as Date | string) ?? new Date().toISOString(),
+  };
+}
+
+function mapLeaderboardSnapshot(row: Record<string, unknown>): LeaderboardSnapshotRecord {
+  const raw = row.entries;
+  const entries = (
+    typeof raw === "string" ? JSON.parse(raw) : raw
+  ) as LeaderboardEntry[];
+  return {
+    scope: row.scope as LeaderboardSnapshotRecord["scope"],
+    scopeKey: String(row.scope_key),
+    weekStart: asDate(row.week_start as Date | string),
+    computedAt: asIso(row.computed_at as Date | string) ?? new Date().toISOString(),
+    entries: Array.isArray(entries) ? entries : [],
+  };
+}
+
+function mapReminderPreference(row: Record<string, unknown>): ReminderPreferenceRecord {
+  return {
+    userId: String(row.user_id),
+    streakInApp: Boolean(row.streak_in_app),
+    streakEmail: Boolean(row.streak_email),
+    goalInApp: Boolean(row.goal_in_app),
+    goalEmail: Boolean(row.goal_email),
+    challengeInApp: Boolean(row.challenge_in_app),
+    challengeEmail: Boolean(row.challenge_email),
+  };
+}
+
+function mapReminder(row: Record<string, unknown>): ReminderLogRecord {
+  const channels = Array.isArray(row.channels) ? row.channels.map(String) : [];
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    type: row.type as ReminderType,
+    day: asDate(row.day as Date | string),
+    channels: channels.filter(
+      (channel): channel is ReminderChannel => channel === "in_app" || channel === "email",
+    ),
+    title: String(row.title),
+    body: String(row.body),
+    createdAt: asIso(row.created_at as Date | string) ?? new Date().toISOString(),
+    readAt: asIso((row.read_at as Date | string | null) ?? null),
   };
 }
 
