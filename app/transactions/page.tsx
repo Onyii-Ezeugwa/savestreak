@@ -84,7 +84,8 @@ export default function TransactionsPage() {
 
   async function onStatement(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     setUploading(true);
     setStatementMessage(null);
     setError(null);
@@ -111,7 +112,7 @@ export default function TransactionsPage() {
             ? `Saved ${imported} transactions. ${skipped} were already on the account.`
             : `Saved ${imported} transactions.`,
       );
-      event.currentTarget.reset();
+      formElement.reset();
       await loadTransactions();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not read that statement.");
