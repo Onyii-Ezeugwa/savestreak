@@ -97,6 +97,7 @@ export async function listTransactions(
       }))
       .sort((a, b) => b.amount - a.amount),
     period: { from: bounds.from, to: bounds.to, label: period },
+    span: dateSpan(all.map((transaction) => transaction.date)),
     hasAny: all.length > 0,
   };
 }
@@ -189,8 +190,9 @@ export async function importStatement(
   }
   const existing = await store.listStatementTransactions(user.id);
   const { fresh, skipped } = skipImportedRows(parsed, existing);
+  const span = dateSpan(parsed.map((row) => row.purchaseDate));
   if (fresh.length === 0) {
-    return { imported: 0, skipped };
+    return { imported: 0, skipped, ...span };
   }
   const createdAt = new Date().toISOString();
   const records = fresh.map((row) => ({
@@ -203,5 +205,13 @@ export async function importStatement(
     createdAt,
   }));
   await store.createStatementTransactions(records);
-  return { imported: records.length, skipped };
+  return { imported: records.length, skipped, ...span };
+}
+
+function dateSpan(dates: string[]) {
+  const sorted = dates.filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)).sort();
+  if (sorted.length === 0) {
+    return {};
+  }
+  return { from: sorted[0], to: sorted[sorted.length - 1] };
 }

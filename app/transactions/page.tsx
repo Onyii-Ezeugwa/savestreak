@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/Button";
+import { TransactionRangePicker } from "@/components/TransactionRangePicker";
 import { useAuth } from "@/components/AuthProvider";
 import { CATEGORY_LABELS } from "@/lib/backend/habits";
 import { CATEGORY_STYLE } from "@/lib/category-style";
@@ -25,6 +26,7 @@ interface TransactionsPayload {
   transactions: TransactionView[];
   totals: Array<{ category: ExpenseCategory; amount: number }>;
   period: { from: string; to: string };
+  span?: { from?: string; to?: string };
   hasAny: boolean;
   error?: string;
 }
@@ -39,7 +41,9 @@ const CATEGORIES = Object.keys(CATEGORY_LABELS) as ExpenseCategory[];
 export default function TransactionsPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
-  const [period, setPeriod] = useState<"week" | "month">("month");
+  const [period, setPeriod] = useState<"week" | "month" | "custom">("month");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [category, setCategory] = useState("");
   const [source, setSource] = useState("");
   const [payload, setPayload] = useState<TransactionsPayload | null>(null);
@@ -54,16 +58,26 @@ export default function TransactionsPage() {
   }, [loading, user, router]);
 
   useEffect(() => {
-    if (user?.status === "active") {
-      void loadTransactions();
+    if (user?.status !== "active") {
+      return;
     }
-  }, [user, period, category, source]);
+    if (period === "custom" && (!from || !to)) {
+      return;
+    }
+    void loadTransactions();
+  }, [user, period, category, source, from, to]);
 
-  async function loadTransactions() {
+  async function loadTransactions(range?: { from: string; to: string }) {
+    const nextFrom = range?.from ?? from;
+    const nextTo = range?.to ?? to;
     const params = new URLSearchParams({
-      period,
+      period: range ? "custom" : period,
       today: formatDateInputValue(new Date()),
     });
+    if ((range || period === "custom") && nextFrom && nextTo) {
+      params.set("from", nextFrom);
+      params.set("to", nextTo);
+    }
     if (category) {
       params.set("category", category);
     }
@@ -98,6 +112,8 @@ export default function TransactionsPage() {
       const body = (await response.json()) as {
         imported?: number;
         skipped?: number;
+        from?: string;
+        to?: string;
         error?: string;
       };
       if (!response.ok) {
@@ -113,7 +129,17 @@ export default function TransactionsPage() {
             : `Saved ${imported} transactions.`,
       );
       formElement.reset();
-      await loadTransactions();
+      if (body.from && body.to) {
+        const same = period === "custom" && from === body.from && to === body.to;
+        setPeriod("custom");
+        setFrom(body.from);
+        setTo(body.to);
+        if (same) {
+          await loadTransactions({ from: body.from, to: body.to });
+        }
+      } else {
+        await loadTransactions();
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not read that statement.");
     } finally {
@@ -173,7 +199,7 @@ export default function TransactionsPage() {
             </p>
             <p className="mt-2 font-display text-3xl text-ink">{transactions.length}</p>
             <p className="mt-1 text-sm text-muted">
-              {period === "week" ? "This week" : "This month"}
+              {period === "week" ? "This week" : period === "custom" ? "Chosen dates" : "This month"}
               {source === "receipt"
                 ? ", receipts only"
                 : source === "statement"
@@ -218,13 +244,20 @@ export default function TransactionsPage() {
                 [
                   ["week", "This week"],
                   ["month", "This month"],
+                  ["custom", "Custom"],
                 ] as const
               ).map(([value, label]) => (
                 <button
                   key={value}
                   type="button"
                   aria-pressed={period === value}
-                  onClick={() => setPeriod(value)}
+                  onClick={() => {
+                    setPeriod(value);
+                    if (value === "custom" && !from && !to && payload?.span?.from && payload.span.to) {
+                      setFrom(payload.span.from);
+                      setTo(payload.span.to);
+                    }
+                  }}
                   className={cn(
                     "rounded-full px-3 py-1.5 text-sm font-semibold",
                     period === value ? "bg-card text-ink" : "text-muted",
@@ -292,6 +325,18 @@ export default function TransactionsPage() {
               </button>
             ))}
           </div>
+          {period === "custom" || transactions.length === 0 ? (
+            <TransactionRangePicker
+              key={`${from}|${to}`}
+              from={from}
+              to={to}
+              onChange={(nextFrom, nextTo) => {
+                setPeriod("custom");
+                setFrom(nextFrom);
+                setTo(nextTo);
+              }}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -414,9 +459,27 @@ export default function TransactionsPage() {
             })}
           </ul>
           {transactions.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-muted">
-              No transactions match those filters.
-            </p>
+            <div className="space-y-4 px-5 py-6">
+              <p className="text-sm text-muted">
+                {payload.span?.from && payload.span.to
+                  ? `No purchases from ${formatDisplayDate(payload.period.from)} to ${formatDisplayDate(payload.period.to)}. Saved transactions run from ${formatDisplayDate(payload.span.from)} to ${formatDisplayDate(payload.span.to)}.`
+                  : "No transactions match those filters."}
+              </p>
+              {payload.span?.from && payload.span.to ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    setPeriod("custom");
+                    setFrom(payload.span?.from ?? "");
+                    setTo(payload.span?.to ?? "");
+                  }}
+                >
+                  Show {formatDisplayDate(payload.span.from)} to {formatDisplayDate(payload.span.to)}
+                </Button>
+              ) : null}
+            </div>
           ) : null}
         </div>
       ) : null}
